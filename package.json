@@ -1,0 +1,29 @@
+{
+  "name": "hearth-professional-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Capacitor native shell wrapping the Hearth professional web app (hearth-ui) for iOS/Android store distribution.",
+  "scripts": {
+    "build": "echo \"no local bundle step - remote-content app, see README\"",
+    "sync": "cap sync",
+    "sync:ios": "cap sync ios",
+    "sync:android": "cap sync android",
+    "add:ios": "cap add ios",
+    "add:android": "cap add android",
+    "open:ios": "cap open ios",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/app": "^6.0.1",
+    "@capacitor/preferences": "^6.0.2",
+    "@capacitor/push-notifications": "^6.0.2",
+    "@capacitor/splash-screen": "^6.0.2",
+    "@aparajita/capacitor-biometric-auth": "^7.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/ios": "^6.1.2",
+    "@capacitor/android": "^6.1.2"
+  }
+}

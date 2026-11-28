@@ -1,0 +1,16 @@
+node_modules/
+.env
+.env.local
+
+# Generated native project output (the project files themselves, once
+# `cap add` creates them, ARE committed - only build output is ignored)
+ios/App/Pods/
+ios/App/build/
+ios/App/DerivedData/
+ios/App/App.xcworkspace/xcuserdata/
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+
+.DS_Store

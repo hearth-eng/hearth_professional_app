@@ -1,0 +1,73 @@
+name: Build iOS (Hearth professional app)
+
+# Manual + release branches only - a signed iOS build burns Apple Developer
+# resources (provisioning, App Store Connect build slots) and CI minutes we
+# don't want spent on every commit to a branch that's still being written.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'release/**'
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Add iOS platform (first run) or sync
+        env:
+          HEARTH_UI_URL: ${{ vars.HEARTH_UI_URL }}
+        run: |
+          if [ ! -d "ios/App/App.xcodeproj" ]; then
+            npx cap add ios
+          else
+            npx cap sync ios
+          fi
+
+      - name: Install CocoaPods
+        run: |
+          cd ios/App
+          pod install
+
+      # --- Code signing: not yet configured --------------------------------
+      # Requires an active Apple Developer Program enrollment ($99/yr) - can
+      # be the same account used for the customer app, under a second App ID
+      # (com.hearth.professional). Once enrolled, create these repo secrets:
+      #   IOS_DIST_CERTIFICATE_BASE64   - .p12 distribution certificate, base64-encoded
+      #   IOS_DIST_CERTIFICATE_PASSWORD - password for the .p12
+      #   IOS_PROVISIONING_PROFILE_BASE64 - .mobileprovision, base64-encoded
+      #   APPLE_TEAM_ID                 - from developer.apple.com/account
+      #   ASC_API_KEY_ID / ASC_API_ISSUER_ID / ASC_API_KEY_BASE64
+      #                                 - App Store Connect API key, for
+      #                                   automated TestFlight/store upload
+      # The straightforward path once those exist is fastlane (match for
+      # certs/profiles, gym for the archive+export, pilot for TestFlight
+      # upload) rather than hand-rolling xcodebuild signing args here.
+      - name: Import signing certificate & provisioning profile
+        if: false # flip on once the secrets above are created
+        run: echo "TODO - see comment above"
+
+      - name: Build archive
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath $RUNNER_TEMP/App.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO # drop this flag once signing is wired up
+
+      - name: Upload archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hearth-professional-ios-archive
+          path: ${{ runner.temp }}/App.xcarchive
