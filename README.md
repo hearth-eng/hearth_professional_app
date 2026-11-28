@@ -40,51 +40,38 @@ In CI, set this as a GitHub Actions repository variable named
 `HEARTH_UI_URL` (Settings → Secrets and variables → Actions → Variables) -
 both workflows already read it from `vars.HEARTH_UI_URL`.
 
-## Integration points this requires in hearth-ui (not yet applied there)
+## Integration points in hearth-ui (applied)
 
-1. **Load the native bridge conditionally.** Add to hearth-ui's shared
-   layout/head include (wherever a single script tag can reach every page -
-   check `public/partials` or similar), guarded so it's a no-op outside the
-   shell:
-   ```html
-   <script src="/native-bridge.js" defer></script>
-   ```
-   (hearth-ui would serve this file itself; copy `www/native-bridge.js`
-   from this repo into hearth-ui's static assets, e.g.
-   `public/resources/js/native-bridge.js`, so it's actually reachable at
-   that URL once hearth-ui is deployed. The script itself already no-ops
-   immediately if `window.Capacitor` is undefined, so this is safe to load
-   unconditionally on every page, including plain desktop/mobile-web.)
+All three are live in the `hearth-ui` repo as of the commit that wires up
+this shell:
 
-2. **Small patch to `public/resources/js/api.js`'s `invoke()` function** (or
-   equivalent shared request helper): when `window.HearthNative` exists,
-   attach the stored Bearer token and the `X-Client-Type: mobile` header:
-   ```js
-   if (window.HearthNative) {
-       const token = await window.HearthNative.getStoredToken();
-       opts.headers = {
-           ...opts.headers,
-           'X-Client-Type': 'mobile',
-           ...(token ? { Authorization: `Bearer ${token}` } : {})
-       };
-   }
-   ```
-   This is additive only - the existing cookie-based path for web is
-   untouched (see `src/auth/auth.js`'s dual cookie/Bearer-header check, and
-   `src/routes/login.js`'s existing `X-Client-Type: mobile` branch that
-   already returns `{..., token, expiresOn}` instead of a cookie).
+1. **Native bridge, served and loaded conditionally.**
+   `public/resources/js/native-bridge.js` is hearth-ui's own copy of this
+   repo's `www/native-bridge.js` (kept in sync by hand - there's no shared
+   package between the two repos). A `<script src="../resources/js/native-bridge.js">`
+   tag was added to every customer/professional-facing page, right before
+   the existing `layout.js` include. The script itself no-ops immediately
+   when `window.Capacitor` is undefined, so this is harmless on plain
+   desktop/mobile-web - confirmed via `node --check` and by inspecting every
+   call site, since there's no fixed prod domain running right now to test
+   against live (see SHUTDOWN.md in hearth-infra).
 
-3. **Store the token on successful login.** In hearth-ui's login success
-   handler (client-side JS that calls `POST /login/otp/verify`), once the
-   mobile JSON response with `token`/`expiresOn` comes back:
-   ```js
-   if (window.HearthNative && response.token) {
-       await window.HearthNative.storeToken(response.token, response.expiresOn);
-   }
-   ```
+2. **`public/resources/js/api.js`'s `invoke()`** now attaches
+   `X-Client-Type: mobile` and the stored Bearer token whenever
+   `window.HearthNative` exists, leaving the cookie-based web path (`src/auth/auth.js`'s
+   dual cookie/Bearer-header check, `src/routes/login.js`'s mobile branch
+   returning `{..., token, expiresOn}`) completely untouched otherwise.
 
-None of the above has been applied to the hearth-ui repo from here -
-apply it there directly when ready to wire this shell up for real.
+3. **Token storage wired into the existing login/logout lifecycle** -
+   not a new handler. `public/resources/js/script.js`'s `completeLogin(user,
+   expiresOn)` (the single function both the signup and login OTP-verify
+   success paths already call) now calls `window.HearthNative.storeToken(...)`
+   when `user.token` is present (mobile-only field), and `postLogout()` calls
+   `window.HearthNative.clearStoredToken()`.
+
+Keeping `native-bridge.js` in sync between this repo's `www/` copy and
+hearth-ui's deployed copy is manual - if one changes, mirror it in the
+other.
 
 ## What's left before store submission
 
